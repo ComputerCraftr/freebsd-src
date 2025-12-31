@@ -6,6 +6,7 @@ BINDIR=		${TESTSDIR}
 TESTS_SUBDIRS+=	libalias
 
 ATF_TESTS_C=	broadcast \
+		connect_af_unspec \
 		fibs_multibind_test \
 		ip_reass_test \
 		ip6_v4mapped_test \
@@ -40,6 +41,8 @@ LIBADD.udp_bindings=		pthread
 TEST_METADATA.arp+=	is_exclusive="true"
 TEST_METADATA.divert+=	required_programs="python"	\
 			execenv="jail"			\
+			execenv_jail_params="vnet allow.raw_sockets"
+TEST_METADATA.connect_af_unspec+= execenv="jail"		\
 			execenv_jail_params="vnet allow.raw_sockets"
 TEST_METADATA.fibs_test+= execenv="jail"		\
 			execenv_jail_params="vnet allow.raw_sockets"
