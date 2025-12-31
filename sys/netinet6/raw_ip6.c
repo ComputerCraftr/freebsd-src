@@ -788,6 +788,14 @@ rip6_connect(struct socket *so, struct sockaddr *nam, struct thread *td)
 	inp = sotoinpcb(so);
 	KASSERT(inp != NULL, ("rip6_connect: inp == NULL"));
 
+	if (nam->sa_family == AF_UNSPEC) {
+		if ((so->so_state & SS_ISCONNECTED) == 0)
+			return (ENOTCONN);
+		inp->in6p_faddr = in6addr_any;
+		soisdisconnected(so);
+		return (0);
+	}
+
 	if (nam->sa_len != sizeof(*addr))
 		return (EINVAL);
 	if (CK_STAILQ_EMPTY(&V_ifnet))

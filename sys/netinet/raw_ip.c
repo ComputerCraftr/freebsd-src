@@ -972,6 +972,15 @@ rip_connect(struct socket *so, struct sockaddr *nam, struct thread *td)
 	struct sockaddr_in *addr = (struct sockaddr_in *)nam;
 	struct inpcb *inp;
 
+	if (nam->sa_family == AF_UNSPEC) {
+		inp = sotoinpcb(so);
+		KASSERT(inp != NULL, ("rip_connect: inp == NULL"));
+		if ((so->so_state & SS_ISCONNECTED) == 0)
+			return (ENOTCONN);
+		rip_dodisconnect(so, inp);
+		return (0);
+	}
+
 	if (nam->sa_len != sizeof(*addr))
 		return (EINVAL);
 	if (CK_STAILQ_EMPTY(&V_ifnet))
