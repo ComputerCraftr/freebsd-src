@@ -531,23 +531,31 @@ in6_pcbconnect(struct inpcb *inp, struct sockaddr_in6 *sin6, struct ucred *cred,
 void
 in6_pcbdisconnect(struct inpcb *inp)
 {
+	bool keep_local;
+	int error;
 
 	INP_WLOCK_ASSERT(inp);
 	INP_HASH_WLOCK_ASSERT(inp->inp_pcbinfo);
 	KASSERT(inp->inp_smr == SMR_SEQ_INVALID,
 	    ("%s: inp %p was already disconnected", __func__, inp));
 
+	keep_local = (inp->inp_lport != 0);
 	in_pcbremhash_locked(inp);
 
 	/* See the comment in in_pcbinshash(). */
 	inp->inp_smr = smr_advance(inp->inp_pcbinfo->ipi_smr);
 
 	/* XXX-MJ torn writes are visible to SMR lookup */
-	memset(&inp->in6p_laddr, 0, sizeof(inp->in6p_laddr));
 	memset(&inp->in6p_faddr, 0, sizeof(inp->in6p_faddr));
 	inp->inp_fport = 0;
 	/* clear flowinfo - draft-itojun-ipv6-flowlabel-api-00 */
 	inp->inp_flow &= ~IPV6_FLOWLABEL_MASK;
+	if (!keep_local) {
+		memset(&inp->in6p_laddr, 0, sizeof(inp->in6p_laddr));
+		return;
+	}
+	error = in_pcbinshash(inp);
+	MPASS(error == 0);
 }
 
 int

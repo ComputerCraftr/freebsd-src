@@ -1418,19 +1418,27 @@ done:
 void
 in_pcbdisconnect(struct inpcb *inp)
 {
+	bool keep_local;
+	int error;
 
 	INP_WLOCK_ASSERT(inp);
 	INP_HASH_WLOCK_ASSERT(inp->inp_pcbinfo);
 	KASSERT(inp->inp_smr == SMR_SEQ_INVALID,
 	    ("%s: inp %p was already disconnected", __func__, inp));
 
+	keep_local = (inp->inp_lport != 0);
 	in_pcbremhash_locked(inp);
 
 	/* See the comment in in_pcbinshash(). */
 	inp->inp_smr = smr_advance(inp->inp_pcbinfo->ipi_smr);
-	inp->inp_laddr.s_addr = INADDR_ANY;
 	inp->inp_faddr.s_addr = INADDR_ANY;
 	inp->inp_fport = 0;
+	if (!keep_local) {
+		inp->inp_laddr.s_addr = INADDR_ANY;
+		return;
+	}
+	error = in_pcbinshash(inp);
+	MPASS(error == 0);
 }
 #endif /* INET */
 
