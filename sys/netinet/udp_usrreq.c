@@ -1673,6 +1673,21 @@ udp_connect(struct socket *so, struct sockaddr *nam, struct thread *td)
 	KASSERT(inp != NULL, ("udp_connect: inp == NULL"));
 
 	sin = (struct sockaddr_in *)nam;
+	if (nam->sa_family == AF_UNSPEC) {
+		INP_WLOCK(inp);
+		if (inp->inp_faddr.s_addr == INADDR_ANY) {
+			INP_WUNLOCK(inp);
+			return (ENOTCONN);
+		}
+		INP_HASH_WLOCK(pcbinfo);
+		in_pcbdisconnect(inp);
+		INP_HASH_WUNLOCK(pcbinfo);
+		SOCK_LOCK(so);
+		so->so_state &= ~SS_ISCONNECTED;		/* XXX */
+		SOCK_UNLOCK(so);
+		INP_WUNLOCK(inp);
+		return (0);
+	}
 	if (sin->sin_family != AF_INET)
 		return (EAFNOSUPPORT);
 	if (sin->sin_len != sizeof(*sin))

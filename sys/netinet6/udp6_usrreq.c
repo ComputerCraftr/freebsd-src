@@ -1139,6 +1139,37 @@ udp6_connect(struct socket *so, struct sockaddr *nam, struct thread *td)
 	KASSERT(inp != NULL, ("udp6_connect: inp == NULL"));
 
 	sin6 = (struct sockaddr_in6 *)nam;
+	if (nam->sa_family == AF_UNSPEC) {
+		INP_WLOCK(inp);
+#ifdef INET
+		if (inp->inp_vflag & INP_IPV4) {
+			if (inp->inp_faddr.s_addr == INADDR_ANY) {
+				INP_WUNLOCK(inp);
+				return (ENOTCONN);
+			}
+			INP_HASH_WLOCK(pcbinfo);
+			in_pcbdisconnect(inp);
+			INP_HASH_WUNLOCK(pcbinfo);
+			SOCK_LOCK(so);
+			so->so_state &= ~SS_ISCONNECTED;		/* XXX */
+			SOCK_UNLOCK(so);
+			INP_WUNLOCK(inp);
+			return (0);
+		}
+#endif
+		if (IN6_IS_ADDR_UNSPECIFIED(&inp->in6p_faddr)) {
+			INP_WUNLOCK(inp);
+			return (ENOTCONN);
+		}
+		INP_HASH_WLOCK(pcbinfo);
+		in6_pcbdisconnect(inp);
+		INP_HASH_WUNLOCK(pcbinfo);
+		SOCK_LOCK(so);
+		so->so_state &= ~SS_ISCONNECTED;		/* XXX */
+		SOCK_UNLOCK(so);
+		INP_WUNLOCK(inp);
+		return (0);
+	}
 	if (sin6->sin6_family != AF_INET6)
 		return (EAFNOSUPPORT);
 	if (sin6->sin6_len != sizeof(*sin6))
